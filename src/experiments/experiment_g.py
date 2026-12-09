@@ -3,7 +3,6 @@
 import copy
 import csv
 import json
-import time
 import uuid
 from pathlib import Path
 
@@ -14,7 +13,6 @@ from models.base import PredictionCache, fit, predict
 from preprocessing.kfall import WindowData, file_hash
 from preprocessing.window_gate import (
     axis_statistics,
-    filtered_view,
     fit_gate,
     pass_mask,
     save_gate_part,

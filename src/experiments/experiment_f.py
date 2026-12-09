@@ -1,7 +1,6 @@
 """KFall LSTM/Transformer teacher study with the shared R2 fit and scoring code."""
 
 import copy
-import json
 import shutil
 import uuid
 from pathlib import Path

@@ -7,7 +7,6 @@ import numpy as np
 from sklearn.model_selection import GroupKFold
 
 from models.base import _rates
-from preprocessing.kfall import WindowData
 
 PERCENTILES = (50, 75, 90, 95, 97.5, 99)
 
@@ -110,21 +109,6 @@ def fit_gate(train_view, percentiles=PERCENTILES, target=0.99):
         "training_subjects": sorted(set(groups.tolist())),
         "training_windows": len(indices),
     }, stats
-
-
-def filtered_view(original, mask):
-    if len(mask) != len(original) or not np.asarray(mask).dtype == np.bool_:
-        raise ValueError("Gate mask does not align with original view")
-    selected = original.indices[mask]
-    return WindowData(
-        original.dataset,
-        selected,
-        original.fold,
-        original.features,
-        original.normalization_source,
-        original.part,
-        original.subset,
-    )
 
 
 def whole_trial_scores(original, mask, predictions, thresholds):

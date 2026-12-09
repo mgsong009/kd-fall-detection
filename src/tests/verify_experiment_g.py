@@ -1,7 +1,6 @@
 """Independently recompute G gate coverage, thresholds and whole-trial metrics."""
 
 import argparse
-import csv
 import json
 import math
 import sys

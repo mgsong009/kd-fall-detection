@@ -1,6 +1,5 @@
 """Inject a genuine interrupted fit, then verify initial-state restart and completed-file reuse."""
 
-import copy
 import json
 import sys
 import uuid

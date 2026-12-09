@@ -1,7 +1,6 @@
 """Independent R2 contracts; uses raw KFall and R2 preparation only."""
 
 import copy
-import json
 import sys
 import unittest
 from pathlib import Path
@@ -12,9 +11,9 @@ from sklearn.model_selection import GroupKFold, GroupShuffleSplit
 
 R2 = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(R2))
-from experiments.experiment_0 import _completed, make_plan
+from experiments.experiment_0 import make_plan
 from models.base import PredictionCache, score_predictions, select_threshold
-from preprocessing.kfall import WindowData, layout, load
+from preprocessing.kfall import layout, load
 from run import load_config
 
 
