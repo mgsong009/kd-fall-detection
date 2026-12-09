@@ -89,14 +89,14 @@ def regression_gate(config):
 
     d_proof = verify_d(D_RUN)
     e_proof = read(E_RUN / "verification.json")
-    for run, proof in ((D_RUN, d_proof), (E_RUN, e_proof)):
-        report = read(run / "run.json")
+    for prior_run, proof in ((D_RUN, d_proof), (E_RUN, e_proof)):
+        report = read(prior_run / "run.json")
         if (
             report["status"] != "passed"
             or proof["status"] != "passed"
             or not proof["full_summary_verified"]
         ):
-            raise ValueError("F prior experiment verification missing: " + str(run))
+            raise ValueError("F prior experiment verification missing: " + str(prior_run))
     return {
         "status": "passed",
         "old_builders_identical": True,

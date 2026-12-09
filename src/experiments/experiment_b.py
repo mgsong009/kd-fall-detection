@@ -1,9 +1,7 @@
 """R2 B: CNN4 six/nine channels to a fixed six-axis student; live progress."""
 
 import copy
-import csv
 import json
-import shutil
 import time
 import traceback
 import uuid
@@ -20,9 +18,6 @@ from .experiment_0 import _mark, _restore_check, _write_csv, _write_json
 
 R2 = Path(__file__).resolve().parents[1]
 METRICS = ["trial_sens", "trial_spec", "trial_gmean", "win_sens", "win_spec"]
-
-
-IMPLEMENTED = True
 
 
 def validate_config(config):

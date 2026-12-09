@@ -1,12 +1,10 @@
 """Plan/reuse safety, numerical loss checks and observational-progress equivalence."""
 
 import copy
-import hashlib
 import json
 import sys
 import tempfile
 from pathlib import Path
-from types import SimpleNamespace
 
 import numpy as np
 
@@ -16,7 +14,7 @@ from experiments.experiment_0 import _mark
 from experiments.experiment_a import completed, make_plan
 from models import build_model
 from models.base import _compute_loss, _make_hard_loss, _metrics, _select_threshold, fit
-from preprocessing.kfall import file_hash, load
+from preprocessing.kfall import load
 from run import configure_runtime, load_config
 
 
@@ -61,7 +59,9 @@ def main():
         assert m.count_params() == p["audit_parameters"] and m.output_shape[-1] == 2
         if name == "cnn8":
             assert [
-                l.output.shape[1] for l in m.layers if isinstance(l, keras.layers.MaxPooling1D)
+                layer.output.shape[1]
+                for layer in m.layers
+                if isinstance(layer, keras.layers.MaxPooling1D)
             ] == [25, 12, 6, 3]
         del m
         keras.backend.clear_session()

@@ -1,7 +1,6 @@
 """Exercise preparation reuse, failure, and tamper guards on local synthetic files."""
 
 import copy
-import json
 import sys
 import unittest
 from pathlib import Path

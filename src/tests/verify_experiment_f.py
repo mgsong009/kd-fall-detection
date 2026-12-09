@@ -172,7 +172,7 @@ def verify(directory):
                 ):
                     raise ValueError("F student reuse source differs")
             student_rows.append((row, folder, "six_axis"))
-    for row, folder, profile in teacher_rows + student_rows:
+    for row, folder, _profile in teacher_rows + student_rows:
         if row != read(folder / "metrics.json") or row["weights_id"] != file_hash(
             folder / "model.keras"
         ):

@@ -1,6 +1,5 @@
 """C-specific boundary, sampling, normalization and restart-integrity checks."""
 
-import copy
 import json
 import sys
 import tempfile
