@@ -16,6 +16,7 @@ from preprocessing.kfall import file_hash
 
 
 def make_plan(config, fold_ids, approved_reuse=None):
+    """Build per-fold jobs: one teacher, one shared initial state and alone/distilled students."""
     if approved_reuse:
         raise NotImplementedError(
             "R2 legacy reuse requires the separate equivalence/migration gate"
@@ -33,6 +34,7 @@ def make_plan(config, fold_ids, approved_reuse=None):
         teacher, initial = f"fold{fold}/teacher", f"fold{fold}/initial"
 
         def job(job_id, role, profile_role, **dependencies):
+            """Return one job record for the current fold."""
             profile = definition[profile_role]
             return {
                 "job_id": job_id,
@@ -66,6 +68,7 @@ def make_plan(config, fold_ids, approved_reuse=None):
 
 
 def _write_json(path, value):
+    """Write strict JSON atomically through a temporary file in the same directory."""
     path = Path(path)
     temporary = path.with_name(path.name + "." + uuid.uuid4().hex + ".tmp")
     temporary.write_text(
@@ -75,6 +78,7 @@ def _write_json(path, value):
 
 
 def _completed(out, job):
+    """Return the verified completion record of a job, or None if it has not run yet."""
     marker = out / "completed" / (job["job_id"].replace("/", "__") + ".json")
     if not marker.exists():
         return None
@@ -120,6 +124,7 @@ def _completed(out, job):
 
 
 def _mark(out, job, directory, details):
+    """Write a completion marker with the job, its directory and file hashes."""
     record = {
         "job": job,
         "directory": directory.relative_to(out).as_posix(),
@@ -134,6 +139,7 @@ def _mark(out, job, directory, details):
 
 
 def _restore_check(model, path, view, batch_size):
+    """Predict with the model and its saved copy; raise unless they match, else return."""
     import keras
 
     expected = predict(model, view, batch_size)
@@ -147,6 +153,7 @@ def _restore_check(model, path, view, batch_size):
 
 
 def _run_fold(config, dataset, out, fold, jobs, options):
+    """Train or resume one fold: teacher and its cached probabilities, then both students."""
     import keras
 
     definition = config["experiments"]["definitions"]["0"]
@@ -165,6 +172,7 @@ def _run_fold(config, dataset, out, fold, jobs, options):
     count = {"train": options.train_windows, "validation": options.validation_windows}
 
     def view(part, role):
+        """Balanced fold view with the role's channels; truncated in smoke mode."""
         return dataset.view(
             fold,
             part,
@@ -379,6 +387,7 @@ def _summarize(results, fold_ids):
 
 
 def _save_results(out, results, config, full_folds=None):
+    """Write per-fold CSVs; with full_folds, also summaries, paired differences and timing."""
     _write_csv(out / "fold_results.csv", results, config["artifacts"]["result_columns"])
     for criterion in ["fixed", "selected"]:
         fields = [
@@ -439,6 +448,7 @@ def _save_results(out, results, config, full_folds=None):
 
 
 def run(plan, dataset, output_dir, options):
+    """Run the plan fold by fold, resuming completed jobs; record the outcome in run.json."""
     config = options.config
     folds = sorted({job["fold"] for job in plan})
     if plan != make_plan(config, folds):

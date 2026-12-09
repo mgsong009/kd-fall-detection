@@ -13,6 +13,7 @@ PROJECT = R2.parent
 
 
 def parse_args():
+    """Parse and validate command-line options for experiments 0/A/B."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--experiment", choices=["0", "A", "B"], required=True)
     parser.add_argument("--config", type=Path)
@@ -57,6 +58,7 @@ def parse_args():
 
 
 def load_config(path):
+    """Load an experiment config and check required fields and decision rules."""
     config = json.loads(Path(path).read_text(encoding="utf-8"))
     for field in [
         "paths",
@@ -100,6 +102,7 @@ def load_config(path):
 
 
 def configure_runtime(config):
+    """Force deterministic CPU execution, check pinned versions and seed; return versions."""
     temporary = R2 / "results/.runtime_temp"
     temporary.mkdir(parents=True, exist_ok=True)
     os.environ["TMP"] = str(temporary)
@@ -122,6 +125,7 @@ def configure_runtime(config):
 
 
 def main():
+    """Prepare data, dry-run, or run a smoke/full experiment; return the exit code."""
     args = parse_args()
     if args.experiment not in ["0", "A", "B"]:
         raise NotImplementedError(

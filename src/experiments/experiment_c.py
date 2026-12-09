@@ -24,10 +24,12 @@ ROOT = R2.parent
 
 
 def read(path):
+    """Load a UTF-8 JSON file."""
     return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
 def selections(dataset, fold, seed):
+    """Nested seeded subsets (1/2/4/8/all) of a fold's KFall training subjects."""
     subjects = next(s["subjects"]["train"] for s in dataset.splits["folds"] if s["fold"] == fold)
     order = np.random.Generator(np.random.PCG64(seed + fold)).permutation(sorted(subjects)).tolist()
     if len(order) < 8:
@@ -36,6 +38,7 @@ def selections(dataset, fold, seed):
 
 
 def make_plan(folds):
+    """Jobs: one SisFall teacher, then per fold one initial state and 10 students."""
     return (
         [{"job_id": "sisfall/teacher", "role": "teacher", "fold": 0, "model": "cnn4"}]
         + [
@@ -60,6 +63,7 @@ def make_plan(folds):
 
 
 def approve_reuse(config, dataset, enabled=True):
+    """Verify a historical full run and collect reusable f8 initial states and alone baselines."""
     if not enabled:
         return {"status": "not_requested", "initial": {}, "alone": {}}
     source = (ROOT / config["c_reuse_source"]).resolve()
@@ -130,6 +134,7 @@ def approve_reuse(config, dataset, enabled=True):
 
 
 def checked_reference(reference):
+    """Verify a reuse reference's marker and file hashes; return its directory and record."""
     source = Path(reference["source"]).resolve()
     marker = source / "completed" / reference["marker"]
     if not source.is_relative_to(R2 / "results") or file_hash(marker) != reference["sha256"]:
@@ -146,6 +151,7 @@ def checked_reference(reference):
 
 
 def completed(out, job):
+    """Return the verified completion record of a job, or None if it has not run yet."""
     marker = out / "completed" / (job["job_id"].replace("/", "__") + ".json")
     if not marker.exists():
         return None
@@ -180,6 +186,8 @@ def completed(out, job):
 
 
 class Progress:
+    """Live progress tracker for C, written to progress.json."""
+
     def __init__(self, out, plan, smoke=False, reuse=None):
         self.out, self.plan, self.start, self.last = out, plan, time.perf_counter(), 0
         self.reuse = reuse or {"initial": {}, "alone": {}}
@@ -193,6 +201,7 @@ class Progress:
         }
 
     def action(self, job):
+        """Return how a job will be executed: reuse, initialize or train."""
         if job["role"] == "initial":
             return "reuse" if str(job["fold"]) in self.reuse["initial"] else "initialize"
         if (
@@ -206,6 +215,7 @@ class Progress:
         return "train"
 
     def job(self, job, **values):
+        """Record the start of a job; extra values are merged into the state."""
         self.update(
             {
                 "job_id": job["job_id"],
@@ -229,6 +239,7 @@ class Progress:
         )
 
     def update(self, value):
+        """Merge values into the state and persist it; training updates are throttled to 5 s."""
         now = time.perf_counter()
         if (
             value.get("phase") == "training"
@@ -269,12 +280,14 @@ class Progress:
 
 
 def _view(dataset, fold, part, stats, subjects=None, count=None):
+    """Balanced view over the SisFall feature list."""
     return dataset.view(
         fold, part, FEATURES, stats, subjects=subjects, count=count, balanced_only=True
     )
 
 
 def _probability(model, view, size, path, model_id):
+    """Predict probabilities, tag them with model_id, save and return the cache."""
     cache = predict(model, view, size)
     cache.model_id = model_id
     cache.save(path)
@@ -282,6 +295,7 @@ def _probability(model, view, size, path, model_id):
 
 
 def _cache_for(teacher, teacher_id, view, stats, path, size, parent=None):
+    """Load or create teacher probabilities for a view, sliced from parent when given."""
     identity = {
         "teacher_id": teacher_id,
         "normalization": stats,
@@ -316,6 +330,7 @@ def _cache_for(teacher, teacher_id, view, stats, path, size, parent=None):
 
 
 def run(config, kfall, sisfall, out, options, reuse):
+    """Train the SisFall teacher once, then per fold the paired students for each subset."""
     import keras
 
     folds = options.folds
@@ -610,6 +625,7 @@ def run(config, kfall, sisfall, out, options, reuse):
 
 
 def save_results(out, rows, folds):
+    """Write fold CSVs; with folds, also per-subject-condition summaries and timing."""
     _write_csv(out / "fold_results.csv", rows, list(rows[0]))
     fields = [
         "setting",

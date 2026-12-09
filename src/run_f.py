@@ -62,6 +62,7 @@ def regression_gate(config):
     )
 
     def selected(tree):
+        """Map each checked function name to its AST dump."""
         return {
             node.name: ast.dump(node, include_attributes=False)
             for node in tree.body
@@ -108,6 +109,7 @@ def regression_gate(config):
 
 
 def snapshot(out):
+    """Copy the watched sources, config and optional plan into the run folder."""
     target = out / "reproducibility/src"
     for name in SOURCES + ["configs/experiment_f.json"]:
         destination = target / name
@@ -120,6 +122,7 @@ def snapshot(out):
 
 
 def main():
+    """Dry-run or run F in smoke/full mode; return the exit code."""
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
     for name in ("dry-run", "smoke", "full"):

@@ -8,6 +8,7 @@ import numpy as np
 
 
 def file_hash(path):
+    """Return the SHA-256 hex digest of a file, read in 1 MiB blocks."""
     value = hashlib.sha256()
     with Path(path).open("rb") as stream:
         for block in iter(lambda: stream.read(1024 * 1024), b""):
@@ -58,28 +59,37 @@ class WindowData:
 
     @property
     def shape(self):
+        """Per-window input shape: (time steps, selected channels)."""
         return (self.dataset.windows.shape[1], len(self.features))
 
     @property
     def ids(self):
+        """Window ID strings of the selected windows."""
         return self.dataset.index["window_id"][self.indices]
 
     @property
     def labels(self):
+        """Window-level class index of each selected window."""
         return self.dataset.index["label"][self.indices]
 
     @property
     def trial_ids(self):
+        """Trial index of each selected window."""
         return self.dataset.index["trial_index"][self.indices]
 
     @property
     def trial_truth(self):
+        """Trial-level class index of each selected window."""
         return self.dataset.trial_truth[self.trial_ids]
 
     def __len__(self):
         return len(self.indices)
 
     def batches(self, batch_size, order=None):
+        """Yield normalized batches; x is float32 (batch, time, channels).
+
+        order gives positions within this view, e.g. a shuffled permutation.
+        """
         if isinstance(batch_size, bool) or not isinstance(batch_size, int) or batch_size <= 0:
             raise ValueError("Batch size must be a positive integer")
         positions = np.arange(len(self)) if order is None else np.asarray(order)
@@ -109,6 +119,8 @@ class WindowData:
 
 
 class KFallDataset:
+    """Verified prepared windows (N, time, features), index, splits and statistics."""
+
     def __init__(self, directory, expected_config=None):
         import pandas as pd
 
@@ -183,6 +195,7 @@ class KFallDataset:
 
     @property
     def folds(self):
+        """Fold numbers defined in splits.json."""
         return [f["fold"] for f in self.splits["folds"]]
 
     def fit_normalization(self, fold, channels, subjects=None):
@@ -238,6 +251,10 @@ class KFallDataset:
     def view(
         self, fold, part, channels, normalization, subjects=None, *, count=None, balanced_only=False
     ):
+        """Return a WindowData for one fold part.
+
+        Optionally restrict training subjects or take a small class-balanced subset.
+        """
         if part not in ["train", "validation", "test"]:
             raise ValueError("Unknown data part")
         split = next(f for f in self.splits["folds"] if f["fold"] == fold)
@@ -323,14 +340,17 @@ class KFallDataset:
 
 
 def load(prepared_dir, expected_protocol=None):
+    """Open a prepared KFall directory as a KFallDataset."""
     return KFallDataset(prepared_dir, expected_protocol)
 
 
 def _window_ids_hash(ids):
+    """Hash an array of window IDs for normalization provenance."""
     return hashlib.sha256(np.asarray(ids).tobytes()).hexdigest()
 
 
 def _compute_statistics(windows, indices, columns, batch_size=512):
+    """Stream per-channel (count, mean, M2) over the selected windows."""
     count, mean, m2 = 0, np.zeros(len(columns)), np.zeros(len(columns))
     for offset in range(0, len(indices), batch_size):
         batch = windows[indices[offset : offset + batch_size]][:, :, columns]
@@ -349,6 +369,11 @@ def _compute_statistics(windows, indices, columns, batch_size=512):
 
 
 def layout(length, onset, impact, window=50, stride=10, postimpact=50, overlap=20):
+    """Return (starts, ends, fall_mask, stop) for one trial's sliding windows.
+
+    Fall trials stop postimpact samples after impact; a window is positive when it
+    covers at least `overlap` samples from onset onward.
+    """
     stop = length if impact is None else min(length, impact + postimpact + 1)
     starts = np.arange(0, max(0, stop - window + 1), stride, dtype=np.int32)
     ends = starts + window
@@ -377,16 +402,19 @@ digest = file_hash
 
 
 def write_json(path, value):
+    """Write indented UTF-8 JSON, rejecting NaN and infinity."""
     Path(path).write_text(
         json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False), encoding="utf-8"
     )
 
 
 def sha(raw):
+    """Return the SHA-256 hex digest of bytes."""
     return hashlib.sha256(raw).hexdigest()
 
 
 def task_class(task, rules, classes):
+    """Map a task number to exactly one class name via the fall/ADL task ranges."""
     hits = []
     for key, class_key in [("fall_ranges", "positive"), ("adl_ranges", "negative")]:
         if any(low <= task <= high for low, high in rules[key]):
@@ -397,6 +425,7 @@ def task_class(task, rules, classes):
 
 
 def parse_integer(value):
+    """Convert an integral label cell to int; raise on missing or fractional values."""
     if pd.isna(value) or not np.isfinite(float(value)) or not float(value).is_integer():
         raise ValueError(f"Expected integer label value, received {value!r}")
     return int(value)
@@ -426,6 +455,7 @@ def _orientation_features(frame, spec):
 
 
 def _feature_matrix(frame, features, spec):
+    """Return the requested features as float64, deriving orientation if configured."""
     if "orientation" not in spec:
         return frame[features].to_numpy(dtype=np.float64)
     derived = _orientation_features(frame, spec)
@@ -435,6 +465,7 @@ def _feature_matrix(frame, features, spec):
 
 
 def _audit_sources(root, dataset_name, config, derived, progress_every):
+    """Audit raw sensor and label files; return (summary, trial inventory, manifest)."""
     spec = config["datasets"][dataset_name]
     sensor_root = root / spec["sensor_path"]
     label_root = root / spec["label_path"]
@@ -640,6 +671,7 @@ def _audit_sources(root, dataset_name, config, derived, progress_every):
 
 
 def boundary_checks(derived):
+    """Self-test layout() labeling and endpoint rules on synthetic edge cases."""
     width, threshold = derived["window_samples"], derived["fall_min_samples"]
     results = []
     for overlap in [threshold - 1, threshold, min(width, threshold + 1)]:
@@ -713,6 +745,7 @@ def boundary_checks(derived):
 
 
 def merge(a, b):
+    """Combine two (count, mean, M2) moment tuples."""
     if a[0] == 0:
         return b
     n = a[0] + b[0]
@@ -721,12 +754,17 @@ def merge(a, b):
 
 
 def moments(batch):
+    """Return per-channel (count, mean, M2) for a batch of windows."""
     flat = batch.reshape(-1, batch.shape[-1]).astype(np.float64)
     mean = flat.mean(axis=0)
     return len(flat), mean, ((flat - mean) ** 2).sum(axis=0)
 
 
 def _generate_windows(config, derived, audit_summary, inventory_records, manifest, out, args):
+    """Write windows, index, trials, splits and per-fold normalization.
+
+    Labels and normalized training statistics are re-verified; returns the summary.
+    """
     dataset = audit_summary["dataset"]
     spec = config["datasets"][dataset]
     rules = derived["datasets"][dataset]
@@ -1049,6 +1087,7 @@ def _derived_rules(config, root):
         raise ValueError("Current KFall preparation requires ADL/FALL class order")
 
     def samples(seconds):
+        """Convert seconds to an exact whole number of samples."""
         value = Decimal(str(seconds)) * Decimal(str(spec["sample_rate_hz"]))
         if not value.is_finite() or value < 0 or value != int(value):
             raise ValueError("Durations must correspond to whole samples")

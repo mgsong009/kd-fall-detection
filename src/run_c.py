@@ -24,6 +24,7 @@ from run import configure_runtime
 
 
 def load_config(path):
+    """Load the C config and require the baseline protocol and fixed C definition."""
     config = read(path)
     base = read(R2 / "configs/experiment_0.json")
     for field in [
@@ -53,6 +54,7 @@ def load_config(path):
 
 
 def snapshot(out, config_path):
+    """Copy the source tree, available planning notes and the config into the run folder."""
     destination = out / "reproducibility/src"
     for path in R2.rglob("*"):
         relative = path.relative_to(R2)
@@ -77,6 +79,7 @@ def snapshot(out, config_path):
 
 
 def main():
+    """Prepare SisFall, dry-run, or run C in smoke/full mode; return the exit code."""
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
     for name in ["prepare", "smoke", "full", "dry-run"]:

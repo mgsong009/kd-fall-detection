@@ -2,6 +2,7 @@
 
 
 def _build_temporal_cnn(profile, input_shape, class_order, seed):
+    """Stack Conv1D(+BN)+activation blocks with periodic pooling, then GAP and dense."""
     import keras
 
     keras.utils.set_random_seed(seed)
@@ -32,6 +33,7 @@ def _build_temporal_cnn(profile, input_shape, class_order, seed):
 
 
 def build_cnn4(profile, input_shape, class_order, seed):
+    """Build the 4-layer temporal CNN; inputs are (window, channels)."""
     if profile["family"] != "temporal_cnn" or profile["depth"] != 4:
         raise ValueError("CNN4 profile required")
     return _build_temporal_cnn(profile, input_shape, class_order, seed)

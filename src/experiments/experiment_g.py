@@ -31,6 +31,7 @@ METRICS = ("trial_sens", "trial_spec", "trial_gmean", "win_sens", "win_spec")
 
 
 def validate_config(config):
+    """Require D's protocol and the fixed G condition and gate definitions."""
     baseline = json.loads((R2 / "configs/experiment_d.json").read_text(encoding="utf-8"))
     for key in (
         "runtime",
@@ -75,6 +76,7 @@ def validate_config(config):
 
 
 def plan(folds):
+    """List per fold two teacher jobs and, for each student, initial and condition jobs."""
     if not folds or len(folds) != len(set(folds)) or not set(folds) <= set(range(5)):
         raise ValueError("G needs unique valid folds")
     jobs = []
@@ -145,6 +147,7 @@ def verify_prepared_pair(six, nine):
 
 
 def completed(out, job, smoke):
+    """Return a job's completion record after verifying its files, or None if not done."""
     marker = out / "completed" / (job["job_id"].replace("/", "__") + ".json")
     if not marker.exists():
         return None
@@ -216,6 +219,7 @@ def _smoke_selection(original, mask, count):
 
 
 def _gate_fold(config, six, nine, out, fold, smoke, options):
+    """Fit or reload the fold's gate rule and pass masks; return views, masks, norm stats."""
     gate_dir = out / f"fold_{fold}" / "gate"
     gate_dir.mkdir(parents=True, exist_ok=True)
     six_channels = config["gate"]["input_features"]
@@ -310,6 +314,7 @@ def _result(
     row,
     smoke,
 ):
+    """Pick a gate-aware validation threshold, then score evaluation trials into row."""
     batch = config["training"]["batch_size"]
     model_id = file_hash(folder / "model.keras")
     val = predict(model, validation, batch)
@@ -338,6 +343,7 @@ def _result(
 
 
 def _write_csv(path, rows):
+    """Write rows as a UTF-8-BOM CSV; skip empty lists."""
     if not rows:
         return
     with path.open("w", encoding="utf-8-sig", newline="") as stream:
@@ -347,6 +353,7 @@ def _write_csv(path, rows):
 
 
 def _summaries(rows):
+    """Return five-fold summaries per setting and per-fold paired student deltas."""
     summary, paired = [], []
     lookup = {(r["fold"], r["setting"]): r for r in rows}
     for setting in sorted({r["setting"] for r in rows}):
@@ -383,6 +390,7 @@ def _summaries(rows):
 
 
 def run(config, six, nine, out, options):
+    """Per fold, apply the gate, then train teachers, initial states and students."""
     import keras
 
     jobs = plan(options.folds)
@@ -405,6 +413,7 @@ def run(config, six, nine, out, options):
         )
 
         def view(part, profile="six_axis"):
+            """Gate-passing windows of a part, normalized for the given feature profile."""
             original = originals[part]
             return WindowData(
                 nine,

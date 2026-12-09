@@ -2,6 +2,10 @@
 
 
 def build_tinycnn(profile, input_shape, class_order, seed):
+    """Build TinyCNN: a temporal Conv2D per channel, then a Conv2D across channels.
+
+    (window, channels) inputs are transposed to (channels, window, 1) internally.
+    """
     import keras
 
     if profile["family"] != "sensor_temporal_cnn":

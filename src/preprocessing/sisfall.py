@@ -20,12 +20,14 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def write_json(path, value):
+    """Write indented UTF-8 JSON, rejecting NaN and infinity."""
     Path(path).write_text(
         json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False), encoding="utf-8"
     )
 
 
 def read_sensor(path):
+    """Read a raw 200 Hz SisFall text file as a (rows, 9) matrix of raw sensor counts."""
     # Some original files end in a whitespace-only row. It is not a sample.
     text = Path(path).read_text(encoding="utf-8-sig").strip().replace(";", "")
     x = np.loadtxt(io.StringIO(text), delimiter=",", ndmin=2)
@@ -35,6 +37,7 @@ def read_sensor(path):
 
 
 def aligned_bounds(labels):
+    """Map the 200 Hz label-2 interval to 100 Hz (onset, impact) sample indices."""
     rows = np.flatnonzero(np.asarray(labels) == 2)
     if not len(rows) or np.any(np.diff(rows) != 1):
         raise ValueError("Fall trial needs one nonempty contiguous label-2 interval")
@@ -46,11 +49,13 @@ def aligned_bounds(labels):
 
 
 def converted_sensor(x):
+    """Scale the first six channels to g and deg/s, then resample 200 Hz to 100 Hz."""
     physical = x[:, :6] * np.asarray([32 / 8192] * 3 + [4000 / 65536] * 3)
     return resample_poly(physical, 1, 2, axis=0, window=("kaiser", 5.0), padtype="constant")
 
 
 def verify_sources(directory):
+    """Raise if any source file listed in the manifest changed."""
     manifest = json.loads((Path(directory) / "source_manifest.json").read_text(encoding="utf-8"))
     for row in manifest:
         path = (ROOT / row["path"]).resolve()
@@ -134,6 +139,9 @@ def select_trials(raw_root, exclusions):
 
 
 def prepare(config, directory):
+    """Prepare or reuse SisFall (N, 50, 6) windows with one subject-disjoint
+    train/validation split (no test part) and training-only normalization.
+    """
     out = Path(directory).resolve()
     if not out.is_relative_to(ROOT / "src/results/preprocessing"):
         raise ValueError("SisFall preparation must remain in project preprocessing results")
