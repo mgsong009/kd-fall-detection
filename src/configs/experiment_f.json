@@ -1,0 +1,438 @@
+{
+  "schema_version": 1,
+  "spec_id": "iccc_r2_experiment_d_v1",
+  "paths": {
+    "project_root": "../..",
+    "output_root": "src/results/experiment_f"
+  },
+  "runtime": {
+    "device": "CPU",
+    "required_versions": {
+      "tensorflow": "2.21",
+      "keras": "3.12"
+    },
+    "execution": "sequential",
+    "environment_verification": "checked_by_r2_run"
+  },
+  "datasets": {
+    "kfall": {
+      "sensor_path": "01_Dataset/KFall/sensor_data_new",
+      "label_path": "01_Dataset/KFall/label_data_new",
+      "sensor_glob": "**/*.csv",
+      "label_glob": "*_label.xlsx",
+      "file_pattern": "S(?P<subject>\\d{2})T(?P<task>\\d{2})R(?P<trial>\\d{2})\\.csv",
+      "label_file_pattern": "SA(?P<subject>\\d{2})_label\\.xlsx",
+      "subject_format": "SA{subject:02d}",
+      "label_task_pattern": "\\((?P<task>\\d+)\\)",
+      "columns": {
+        "time": "TimeStamp(s)",
+        "frame": "FrameCounter",
+        "task": "Task Code (Task ID)",
+        "trial": "Trial ID",
+        "onset": "Fall_onset_frame",
+        "impact": "Fall_impact_frame"
+      },
+      "label_forward_fill_columns": [
+        "Task Code (Task ID)"
+      ],
+      "sample_rate_hz": 100,
+      "feature_sets": {
+        "six_axis": [
+          "AccX",
+          "AccY",
+          "AccZ",
+          "GyrX",
+          "GyrY",
+          "GyrZ"
+        ],
+        "nine_channel": [
+          "AccX",
+          "AccY",
+          "AccZ",
+          "GyrX",
+          "GyrY",
+          "GyrZ",
+          "roll_sin",
+          "roll_cos",
+          "pitch_scaled"
+        ]
+      },
+      "units": {
+        "acceleration": "g",
+        "gyroscope": "degrees/second",
+        "orientation": "dimensionless"
+      },
+      "task_classes": {
+        "fall_ranges": [
+          [
+            20,
+            34
+          ]
+        ],
+        "adl_ranges": [
+          [
+            1,
+            19
+          ],
+          [
+            35,
+            36
+          ]
+        ]
+      },
+      "frame_mapping": "exact_unique_match",
+      "time_interval_tolerance_seconds": 1e-06,
+      "audit_reference": {
+        "trials": 5075,
+        "fall_trials": 2346,
+        "subjects": 32,
+        "windows": 310512,
+        "fall_windows": 24573
+      },
+      "audit_mismatch_policy": "stop_and_explain",
+      "orientation": {
+        "roll_column": "EulerX",
+        "pitch_column": "EulerY",
+        "angle_unit": "degrees",
+        "pitch_divisor": 90.0,
+        "excluded_column": "EulerZ",
+        "calculation_dtype": "float64"
+      }
+    }
+  },
+  "preprocessing": {
+    "window_seconds": 0.5,
+    "stride_seconds": 0.1,
+    "postimpact_seconds": 0.5,
+    "fall_overlap_fraction": 0.4,
+    "onset_inclusive": true,
+    "postimpact_endpoint_inclusive": true,
+    "incomplete_window": "drop_without_padding",
+    "short_postimpact_record": "use_available_and_record",
+    "invalid_record": "stop_and_report",
+    "join_trials": false,
+    "normalization": {
+      "fit_source": "training_windows",
+      "overlap_occurrences": "count_each_window",
+      "statistics_dtype": "float64",
+      "storage_dtype": "float32",
+      "output_dtype": "float32",
+      "std_ddof": 0,
+      "minimum_std": 1e-08,
+      "small_std_scale": 1.0
+    }
+  },
+  "reproducibility": {
+    "base_seed": 42,
+    "file_order": "relative_posix_path_ascending",
+    "split": {
+      "method": "GroupKFold",
+      "n_splits": 5,
+      "sample_unit": "window",
+      "group": "subject",
+      "shuffle": false
+    },
+    "validation": {
+      "method": "GroupShuffleSplit",
+      "fraction": 0.15,
+      "seed_rule": "base_seed_plus_fold"
+    },
+    "model_seed_rule": "base_seed_plus_fold",
+    "student_initialization": "shared_saved_initial_weights_per_model_and_fold",
+    "epoch_shuffle": "independent_PCG64_base_seed_plus_fold_plus_epoch",
+    "fold_numbering": "zero_based"
+  },
+  "classes": {
+    "names": [
+      "ADL",
+      "FALL"
+    ],
+    "negative": "ADL",
+    "positive": "FALL",
+    "target_encoding": "one_hot"
+  },
+  "models": {
+    "cnn4_6ch": {
+      "family": "temporal_cnn",
+      "filters": 128,
+      "depth": 4,
+      "kernel_size": 3,
+      "padding": "same",
+      "conv_bias": true,
+      "batchnorm": {
+        "enabled": true,
+        "momentum": 0.99,
+        "epsilon": 0.001
+      },
+      "activation": "relu",
+      "pool_every": 2,
+      "pool_size": 2,
+      "pool_padding": "valid",
+      "aggregation": "global_average",
+      "output_activation": "softmax",
+      "audit_parameters": 152578
+    },
+    "cnn4_9ch": {
+      "family": "temporal_cnn",
+      "filters": 128,
+      "depth": 4,
+      "kernel_size": 3,
+      "padding": "same",
+      "conv_bias": true,
+      "batchnorm": {
+        "enabled": true,
+        "momentum": 0.99,
+        "epsilon": 0.001
+      },
+      "activation": "relu",
+      "pool_every": 2,
+      "pool_size": 2,
+      "pool_padding": "valid",
+      "aggregation": "global_average",
+      "output_activation": "softmax",
+      "audit_parameters": 153730
+    },
+    "tinycnn_f8": {
+      "family": "sensor_temporal_cnn",
+      "filters": 8,
+      "temporal_kernel": 16,
+      "temporal_padding": "same",
+      "sensor_padding": "valid",
+      "conv_bias": true,
+      "activation": "relu",
+      "aggregation": "global_average",
+      "output_activation": "softmax",
+      "audit_parameters": 546
+    },
+    "tinycnn_f4": {
+      "family": "sensor_temporal_cnn",
+      "filters": 4,
+      "temporal_kernel": 16,
+      "temporal_padding": "same",
+      "sensor_padding": "valid",
+      "conv_bias": true,
+      "activation": "relu",
+      "aggregation": "global_average",
+      "output_activation": "softmax",
+      "audit_parameters": 178
+    },
+    "tinycnn_f2": {
+      "family": "sensor_temporal_cnn",
+      "filters": 2,
+      "temporal_kernel": 16,
+      "temporal_padding": "same",
+      "sensor_padding": "valid",
+      "conv_bias": true,
+      "activation": "relu",
+      "aggregation": "global_average",
+      "output_activation": "softmax",
+      "audit_parameters": 66
+    },
+    "tinycnn_f1": {
+      "family": "sensor_temporal_cnn",
+      "filters": 1,
+      "temporal_kernel": 16,
+      "temporal_padding": "same",
+      "sensor_padding": "valid",
+      "conv_bias": true,
+      "activation": "relu",
+      "aggregation": "global_average",
+      "output_activation": "softmax",
+      "audit_parameters": 28
+    },
+    "lstm_6ch": {
+      "family": "lstm",
+      "units": 48,
+      "audit_parameters": 10658
+    },
+    "lstm_9ch": {
+      "family": "lstm",
+      "units": 48,
+      "audit_parameters": 11234
+    },
+    "transformer_6ch": {
+      "family": "transformer",
+      "width": 32,
+      "blocks": 1,
+      "heads": 4,
+      "feedforward": 64,
+      "positional_method": "conv1d_kernel3",
+      "audit_parameters": 9218
+    },
+    "transformer_9ch": {
+      "family": "transformer",
+      "width": 32,
+      "blocks": 1,
+      "heads": 4,
+      "feedforward": 64,
+      "positional_method": "conv1d_kernel3",
+      "audit_parameters": 9506
+    }
+  },
+  "training": {
+    "optimizer": {
+      "name": "Adam",
+      "learning_rate": 0.0005,
+      "beta_1": 0.9,
+      "beta_2": 0.999,
+      "epsilon": 1e-07,
+      "amsgrad": false
+    },
+    "batch_size": 512,
+    "max_epochs": 10,
+    "drop_remainder": false,
+    "hard_loss": {
+      "name": "CategoricalFocalCrossentropy",
+      "use_installed_defaults": true,
+      "expected_defaults": {
+        "alpha": 0.25,
+        "gamma": 2.0,
+        "from_logits": false,
+        "label_smoothing": 0.0,
+        "axis": -1,
+        "reduction": "sum_over_batch_size"
+      },
+      "verify_defaults_in_stage2": true
+    },
+    "early_stopping": {
+      "monitor": "validation_loss",
+      "mode": "min",
+      "patience": 3,
+      "min_delta": 0.0,
+      "equal_is_non_improvement": true,
+      "restore_best_weights": true,
+      "kd_validation_loss": "full_weighted_hard_and_soft"
+    },
+    "distillation": {
+      "alpha_soft_weight": 0.5,
+      "temperature": 2.0,
+      "probability_clip_min": 1e-07,
+      "kl_direction": "teacher_to_student",
+      "kl_reduction": "sum_classes_mean_samples",
+      "softening": "softmax_log_probability_div_temperature",
+      "temperature_squared_scale": true,
+      "teacher_mode": "frozen_inference",
+      "cache_parts": [
+        "train",
+        "validation"
+      ]
+    }
+  },
+  "evaluation": {
+    "fixed_threshold": 0.5,
+    "threshold_candidates": [
+      0.5,
+      0.6,
+      0.7,
+      0.8,
+      0.9,
+      0.95,
+      0.98
+    ],
+    "positive_operator": ">",
+    "trial_aggregation": "max_window_probability",
+    "selection_source": "validation",
+    "selection_metric": "trial_gmean",
+    "tie_break": "smallest_threshold",
+    "zero_class_denominator": "error",
+    "csv_metric_units": "fraction",
+    "summary_std_ddof": 1,
+    "incomplete_fold_summary": "do_not_publish_as_full_result"
+  },
+  "experiments": {
+    "enabled": [
+      "F"
+    ],
+    "definitions": {
+      "F": {
+        "teachers": [
+          "lstm_6ch",
+          "lstm_9ch",
+          "transformer_6ch",
+          "transformer_9ch"
+        ],
+        "student": "tinycnn_f8",
+        "student_features": "six_axis",
+        "teacher_features": {
+          "lstm_6ch": "six_axis",
+          "lstm_9ch": "nine_channel",
+          "transformer_6ch": "six_axis",
+          "transformer_9ch": "nine_channel"
+        },
+        "conditions": [
+          "alone",
+          "lstm_6ch",
+          "lstm_9ch",
+          "transformer_6ch",
+          "transformer_9ch"
+        ]
+      }
+    }
+  },
+  "artifacts": {
+    "run_id": "kst_timestamp_plus_uuid",
+    "overwrite": false,
+    "data_storage": "disk_backed_batch_loading",
+    "window_key": [
+      "dataset",
+      "trial_id",
+      "start_row",
+      "end_row_exclusive"
+    ],
+    "teacher_probability_alignment": "exact_window_id",
+    "identity_fields": [
+      "effective_config",
+      "code",
+      "raw_data",
+      "preprocessing",
+      "split",
+      "normalization",
+      "model_weights"
+    ],
+    "reuse": "only_if_all_relevant_identities_match",
+    "interrupted_training": "restart_incomplete_model_from_initial_state",
+    "results_layout": "one_student_setting_and_fold_per_row_with_two_threshold_column_groups",
+    "result_columns": [
+      "run_id",
+      "experiment",
+      "setting",
+      "fold",
+      "dataset_id",
+      "split_id",
+      "normalization_id",
+      "weights_id",
+      "parameters",
+      "epochs",
+      "training_seconds",
+      "fixed_threshold",
+      "fixed_trial_sens",
+      "fixed_trial_spec",
+      "fixed_trial_gmean",
+      "fixed_win_sens",
+      "fixed_win_spec",
+      "selected_threshold",
+      "selected_trial_sens",
+      "selected_trial_spec",
+      "selected_trial_gmean",
+      "selected_win_sens",
+      "selected_win_spec"
+    ],
+    "timing_components": [
+      "teacher_training",
+      "teacher_probability_cache",
+      "student_training",
+      "evaluation"
+    ]
+  },
+  "prepared_dir": "../results/preprocessing/kfall_b/v1",
+  "preparation": {
+    "batch_windows": 512,
+    "progress_every": 500,
+    "normalization_atol": 1e-05
+  },
+  "reuse_policy": "verified_E_f8_alone_and_initial_only",
+  "reuse_sources": {
+    "E": "src/results/experiment_e/full_20261019_210841_KST_1b0c3418"
+  },
+  "student_prepared_dir": "../results/preprocessing/kfall_current"
+}

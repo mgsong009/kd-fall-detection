@@ -2,7 +2,7 @@
 /01_Dataset/
 
 # 실험 결과물: 전처리 자료, 모델, 예측, 로그 (데이터셋에서 파생되므로 커밋하지 않는다)
-/Code_R2/results/
+/src/results/
 *.npz
 *.npy
 *.h5

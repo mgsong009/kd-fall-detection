@@ -46,7 +46,7 @@ IMU 6축 (가속도·각속도, 100Hz) → 0.5s 윈도우 → 교사 (CNN4·CNN8
 ## Project Structure
 
 ```text
-Code_R2/
+src/
 ├─ preprocessing/   KFall·SisFall 윈도우 생성, 피험자 분할, 정규화
 ├─ models/          TinyCNN·CNN4·CNN8·LSTM·Transformer, 공통 학습·증류 루프
 ├─ experiments/     실험별 조건 구성과 평가
@@ -58,9 +58,9 @@ Code_R2/
 ## Quick Start
 
 ```bash
-pip install -r Code_R2/requirements.txt
-python Code_R2/run.py --experiment 0 --prepare   # 전처리
-python Code_R2/run.py --experiment 0 --full      # 5-fold 학습·평가
+pip install -r src/requirements.txt
+python src/run.py --experiment 0 --prepare   # 전처리
+python src/run.py --experiment 0 --full      # 5-fold 학습·평가
 ```
 
 ## Data
