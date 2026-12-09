@@ -70,6 +70,12 @@ python src/run.py --experiment B --smoke                            # 파이프�
 python src/run.py --experiment B --full --smoke-report <smoke 폴더>  # CNN KD-6·KD-9, 5-fold
 ```
 
+데이터 없이 모델 크기·증류 손실·평가 로직을 확인하는 스모크 테스트:
+
+```bash
+cd src && python -m unittest tests.test_smoke
+```
+
 LSTM·Transformer 교사 비교(`run_f.py`)는 같은 순서로 실행하며, 앞선 실험의 Baseline과 초기 가중치를 재사용합니다.
 
 ## Data
