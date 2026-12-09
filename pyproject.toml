@@ -12,8 +12,12 @@ src = ["src"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
-# Closures that use the loop variable are called inside the same iteration.
-ignore = ["B023"]
+ignore = [
+    "B023",  # closures that use the loop variable are called inside the same iteration
+    "B905",  # adding zip(strict=True) could change behavior on mismatched inputs
+    "E501",  # long string literals are left as written; the formatter handles code
+    "E731",  # small named lambdas are kept where they read clearly
+]
 
 [tool.ruff.lint.per-file-ignores]
 # Entry points and tests add src/ to sys.path before importing project modules.
