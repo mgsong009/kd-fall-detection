@@ -1,6 +1,7 @@
 """Focused checks for G's raw-axis rule and rejected-trial accounting."""
-from types import SimpleNamespace
+
 import unittest
+from types import SimpleNamespace
 
 import numpy as np
 
@@ -25,19 +26,28 @@ class GateTests(unittest.TestCase):
         self.assertEqual(pass_mask(stats, [2, 1, 2, 3, 0, 0]).tolist(), [False, True])
 
     def test_rejected_fall_trial_stays_in_denominator(self):
-        original = OriginalView(ids=np.array(['a', 'b', 'c', 'd']),
-            labels=np.array([0, 0, 1, 1]), trial_ids=np.array([0, 0, 1, 2]),
-            trial_truth=np.array([0, 0, 1, 1]), class_order=['ADL', 'FALL'],
-            positive_class='FALL', part='validation')
-        predictions = SimpleNamespace(window_ids=np.array(['a', 'c']),
+        original = OriginalView(
+            ids=np.array(["a", "b", "c", "d"]),
+            labels=np.array([0, 0, 1, 1]),
+            trial_ids=np.array([0, 0, 1, 2]),
+            trial_truth=np.array([0, 0, 1, 1]),
+            class_order=["ADL", "FALL"],
+            positive_class="FALL",
+            part="validation",
+        )
+        predictions = SimpleNamespace(
+            window_ids=np.array(["a", "c"]),
             probabilities=np.array([[0.9, 0.1], [0.1, 0.9]]),
-            class_order=['ADL', 'FALL'], part='validation')
-        scores = whole_trial_scores(original, np.array([True, False, True, False]),
-                                    predictions, {'selected': 0.5})['selected']
-        self.assertEqual(scores['trial_sens'], 0.5)
-        self.assertEqual(scores['trial_spec'], 1.0)
-        self.assertEqual(scores['win_sens'], 0.5)
+            class_order=["ADL", "FALL"],
+            part="validation",
+        )
+        scores = whole_trial_scores(
+            original, np.array([True, False, True, False]), predictions, {"selected": 0.5}
+        )["selected"]
+        self.assertEqual(scores["trial_sens"], 0.5)
+        self.assertEqual(scores["trial_spec"], 1.0)
+        self.assertEqual(scores["win_sens"], 0.5)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()
