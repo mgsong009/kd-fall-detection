@@ -1,19 +1,23 @@
 """Smoke tests that run without the KFall/SisFall data.
 
-Run from src/:  python -m unittest tests.test_smoke
+Run from src/:  python -m unittest tests.test_smoke  (or: python src/tests/test_smoke.py)
 """
 
 import json
 import math
+import sys
 import unittest
 from pathlib import Path
 
 import numpy as np
 
+R2 = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(R2))
+
 from models import build_model
 from models.base import _compute_loss, _make_hard_loss, _metrics, _select_threshold
 
-CONFIGS = Path(__file__).resolve().parents[1] / "configs"
+CONFIGS = R2 / "configs"
 WINDOW = 50
 
 
