@@ -4,10 +4,6 @@
 ![TensorFlow](https://img.shields.io/badge/TensorFlow-2.21-FF6F00?logo=tensorflow&logoColor=white)
 ![Keras](https://img.shields.io/badge/Keras-3.12-D00000?logo=keras&logoColor=white)
 
-> **ICCC 2026** (International Conference on Convergence Content) 논문의 실험 코드입니다.
-> MuGeun Song, DongHyeon Cha, Sanghyeuk Kim, Shilei Zong, Delin Meng, Hamida Mahama, Hangil Kim, EunChang Song, Jaesoo Yoo
-> 논문 링크와 인용 정보는 학회 발표 후 추가합니다.
-
 웨어러블 낙상 감지용 경량 CNN 학생 모델에 지식 증류(KD)를 적용할 때, **교사 모델의 구조**(CNN·LSTM·Transformer)와 **교사 입력 구성**(6축·9축)이 학생 성능에 어떤 영향을 주는지 비교한 연구입니다.
 
 ## Overview
