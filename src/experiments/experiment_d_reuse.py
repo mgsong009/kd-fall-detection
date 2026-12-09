@@ -13,16 +13,19 @@ STUDENTS = ["tinycnn_f8", "tinycnn_f4", "tinycnn_f2", "tinycnn_f1"]
 
 
 def read(path):
+    """Load a UTF-8 JSON file."""
     return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
 def records(source):
+    """Map job_id to (marker path, record) for a run's completion markers."""
     return {
         r["job"]["job_id"]: (p, r) for p in (source / "completed").glob("*.json") for r in [read(p)]
     }
 
 
 def reference(source, item):
+    """Build a reuse reference citing a completion marker and its hash."""
     path, record = item
     return {
         "run_directory": str(source),
@@ -33,6 +36,7 @@ def reference(source, item):
 
 
 def arrays_equal(left, right, keys):
+    """Raise unless the given arrays are equal in two .npz files."""
     with np.load(left) as a, np.load(right) as b:
         for key in keys:
             if not np.array_equal(a[key], b[key]):
@@ -40,6 +44,7 @@ def arrays_equal(left, right, keys):
 
 
 def approve_reuse(config, dataset):
+    """Verify A/B sources against D's protocol and data; return 75 approved references."""
     from tests.verify_historical import verify
 
     sources = {name: (ROOT / path).resolve() for name, path in config["reuse_sources"].items()}

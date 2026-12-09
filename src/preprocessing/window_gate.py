@@ -30,6 +30,7 @@ def axis_statistics(dataset, indices, columns, batch_size=4096):
 
 
 def pass_mask(statistics, thresholds):
+    """Return True for windows where any statistic exceeds its threshold."""
     thresholds = np.asarray(thresholds, dtype=np.float64)
     if statistics.ndim != 2 or statistics.shape[1] != 6 or thresholds.shape != (6,):
         raise ValueError("Gate dimensions differ")
@@ -39,6 +40,7 @@ def pass_mask(statistics, thresholds):
 
 
 def _trial_recall(mask, trial_ids, trial_truth, positive):
+    """Fraction of fall trials with at least one window passing the gate."""
     positive_trials = np.unique(trial_ids[trial_truth == positive])
     if not len(positive_trials):
         raise ValueError("Inner validation has no fall trials")
@@ -148,6 +150,7 @@ def whole_trial_scores(original, mask, predictions, thresholds):
 
 
 def select_gated_threshold(original, mask, predictions, candidates):
+    """Pick the threshold with the best gated trial G-mean (lowest on ties)."""
     if original.part != "validation" or predictions.part != "validation":
         raise ValueError("Gated threshold selection requires validation")
     if not candidates or len(set(candidates)) != len(candidates):
@@ -164,6 +167,7 @@ def select_gated_threshold(original, mask, predictions, candidates):
 
 
 def save_gate_part(path, original, statistics, thresholds, mask):
+    """Save one view's gate statistics, thresholds and pass mask to a new .npz."""
     path = Path(path)
     if path.exists():
         raise FileExistsError(path)

@@ -63,6 +63,10 @@ class SisFallNineDataset(KFallDataset):
 
 
 def prepare(source_directory, directory):
+    """Add MMA8451Q acceleration to the verified six-channel SisFall windows.
+
+    Produces (N, 50, 9) windows with the same IDs, labels and split.
+    """
     source = SisFallDataset(source_directory)
     verify_sources(source_directory)
     out = Path(directory).resolve()

@@ -38,10 +38,12 @@ SOURCES = [
 
 
 def read(path):
+    """Load a UTF-8 JSON file."""
     return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
 def snapshot(out):
+    """Copy the watched sources, config and optional plan into the run folder."""
     target = out / "reproducibility/src"
     for name in SOURCES:
         destination = target / name
@@ -55,6 +57,7 @@ def snapshot(out):
 
 
 def main():
+    """Dry-run or run D in smoke/full mode; return the exit code."""
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
     for name in ["dry-run", "smoke", "full"]:

@@ -25,10 +25,12 @@ METRICS = ("trial_sens", "trial_spec", "trial_gmean", "win_sens", "win_spec")
 
 
 def read(path):
+    """Load a UTF-8 JSON file."""
     return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
 def validate_config(config):
+    """Require D's protocol, C's SisFall/teacher settings and the fixed E definition."""
     d = read(R2 / "configs/experiment_d.json")
     c = read(R2 / "configs/experiment_c.json")
     for key in (
@@ -66,6 +68,7 @@ def validate_config(config):
 
 
 def plan(folds, reuse=False):
+    """List SisFall teacher jobs, then per fold the initial and per-condition student jobs."""
     if not folds or len(folds) != len(set(folds)) or not set(folds) <= set(range(5)):
         raise ValueError("E requires unique KFall folds")
     jobs = [
@@ -119,6 +122,7 @@ def plan(folds, reuse=False):
 
 
 def completed(out, job, smoke):
+    """Return a job's completion record after verifying its files, or None if not done."""
     marker = out / "completed" / (job["job_id"].replace("/", "__") + ".json")
     if not marker.exists():
         return None
@@ -152,6 +156,7 @@ def completed(out, job, smoke):
 
 
 def checked_source(run, marker_name):
+    """Load a completion marker from a passed earlier run and verify its file hashes."""
     run = Path(run).resolve()
     if (
         not run.is_relative_to((R2 / "results").resolve())
@@ -175,6 +180,7 @@ def checked_source(run, marker_name):
 
 
 def review_reuse(config, kfall, kfall9, sisfall):
+    """Verify full C/D runs and data identities; return C/D artifacts that E may reuse."""
     sources = {key: (R2.parent / value).resolve() for key, value in config["reuse_sources"].items()}
     c, d = sources["C"], sources["D"]
     if c.parent != R2 / "results/experiment_c" or d.parent != R2 / "results/experiment_d":
@@ -255,6 +261,7 @@ def review_reuse(config, kfall, kfall9, sisfall):
 
 
 def mapped_teacher_stats(stats, kfall_features):
+    """Relabel SisFall nine-channel teacher statistics with KFall channel names."""
     mapped = copy.deepcopy(stats)
     if (
         len(mapped["features"]) != 9
@@ -272,6 +279,8 @@ def mapped_teacher_stats(stats, kfall_features):
 
 
 class Progress:
+    """Track job progress in progress.json and print each non-training update."""
+
     def __init__(self, out, jobs, smoke, experiment="E"):
         self.out, self.jobs, self.start = out, jobs, time.perf_counter()
         self.experiment = experiment
@@ -289,6 +298,7 @@ class Progress:
         )
 
     def job(self, job):
+        """Reset the displayed state at the start of a job."""
         self.update(
             {
                 "job_id": job["job_id"],
@@ -306,6 +316,7 @@ class Progress:
         )
 
     def update(self, values):
+        """Merge values (training updates throttled to 5 s), recount done jobs, save progress."""
         now = time.perf_counter()
         if (
             values.get("phase") == "training"
@@ -350,6 +361,7 @@ def _probability(model, view, batch, path, model_id):
 
 
 def _teacher_cache(teacher, teacher_id, view, path, batch):
+    """Load a teacher probability cache after checking its identity, else create it."""
     if path.exists():
         cache = PredictionCache.load(path)
         if (
@@ -374,6 +386,7 @@ def _copy_artifacts(folder, target, names):
 
 
 def run(config, kfall, kfall9, sisfall6, sisfall9, out, options, reuse):
+    """Train or reuse SisFall teachers, then each fold's students; return the run report."""
     import keras
 
     jobs = plan(options.folds, bool(reuse) and not options.smoke)
@@ -673,6 +686,7 @@ def run(config, kfall, kfall9, sisfall6, sisfall9, out, options, reuse):
 
 
 def save_results(out, rows, folds):
+    """Write per-fold CSVs; when folds are given, also five-fold summaries and deltas."""
     _write_csv(out / "fold_results.csv", rows, list(rows[0]))
     for criterion in ("fixed", "selected"):
         result = [

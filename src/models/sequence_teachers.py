@@ -2,6 +2,7 @@
 
 
 def build_lstm(profile, input_shape, class_order, seed):
+    """Build a single-layer LSTM teacher with a softmax output."""
     import keras
 
     keras.utils.set_random_seed(seed)
@@ -15,6 +16,7 @@ def build_lstm(profile, input_shape, class_order, seed):
 
 
 def build_transformer(profile, input_shape, class_order, seed):
+    """Build a Conv1D-embedded Transformer encoder teacher with average pooling."""
     import keras
 
     keras.utils.set_random_seed(seed)

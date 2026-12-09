@@ -33,6 +33,7 @@ def parameter_count(profile, shape, classes):
 
 
 def _make_hard_loss(training_config):
+    """Instantiate the configured Keras hard loss and check its defaults match the spec."""
     import keras
 
     spec = training_config["hard_loss"]
@@ -44,6 +45,7 @@ def _make_hard_loss(training_config):
 
 
 def _compute_loss(y, student, hard_loss, training_config, teacher=None):
+    """Return (total, hard, soft) losses; with a teacher, mix hard loss and T^2-scaled KL."""
     import keras
     import tensorflow as tf
 
@@ -53,6 +55,7 @@ def _compute_loss(y, student, hard_loss, training_config, teacher=None):
     kd = training_config["distillation"]
 
     def soften(p):
+        """Re-temper probabilities as softmax(log(p) / T)."""
         return tf.nn.softmax(
             tf.math.log(tf.clip_by_value(p, kd["probability_clip_min"], 1.0)) / kd["temperature"],
             axis=-1,
@@ -68,6 +71,8 @@ def _compute_loss(y, student, hard_loss, training_config, teacher=None):
 
 @dataclass
 class PredictionCache:
+    """Validated per-window class probabilities (N, classes) with labels and provenance."""
+
     window_ids: np.ndarray
     probabilities: np.ndarray
     class_order: list
@@ -128,6 +133,7 @@ class PredictionCache:
 
     @property
     def metadata(self):
+        """Provenance fields stored with the arrays when saving."""
         return {
             key: getattr(self, key)
             for key in [
@@ -146,6 +152,7 @@ class PredictionCache:
         }
 
     def rows(self, ids):
+        """Return probability rows for the requested window IDs, in request order."""
         requested = np.asarray(ids)
         if requested.ndim != 1 or requested.dtype.kind not in "SU":
             raise ValueError("Requested window IDs must be strings")
@@ -158,6 +165,7 @@ class PredictionCache:
         return self.probabilities[rows]
 
     def save(self, path):
+        """Write the cache to a new compressed .npz file; never overwrite."""
         path = Path(path)
         if path.exists():
             raise FileExistsError(path)
@@ -173,6 +181,7 @@ class PredictionCache:
 
     @classmethod
     def load(cls, path):
+        """Read a cache written by save()."""
         with np.load(path, allow_pickle=False) as data:
             return cls(
                 data["window_id"],
@@ -186,6 +195,8 @@ class PredictionCache:
 
 @dataclass
 class FitResult:
+    """Trained model with its history, timing and saved weight/model paths."""
+
     model: object
     history: dict
     epochs: int
@@ -198,6 +209,8 @@ class FitResult:
 
 @dataclass(frozen=True)
 class ThresholdDecision:
+    """Selected threshold and candidate table; unpacks as (threshold, candidates)."""
+
     threshold: float
     candidates: list
 
@@ -215,6 +228,7 @@ def _make_optimizer(training_config):
 
 
 def _train_epoch(model, data, optimizer, hard_loss, training_config, teacher, seed, progress=None):
+    """Run one shuffled epoch of gradient steps; return mean (total, hard, soft) losses."""
     import keras
     import tensorflow as tf
 
@@ -244,6 +258,7 @@ def _train_epoch(model, data, optimizer, hard_loss, training_config, teacher, se
 
 
 def _validation_loss(model, data, hard_loss, training_config, teacher):
+    """Return the sample-weighted mean total loss over the validation data."""
     import keras
 
     total, count = 0.0, 0
@@ -261,6 +276,7 @@ def _validation_loss(model, data, hard_loss, training_config, teacher):
 
 
 def _weights_id(model):
+    """Hash the model's current weights (shapes, dtypes, bytes) into a SHA-256 hex ID."""
     import hashlib
 
     digest = hashlib.sha256()
@@ -271,6 +287,7 @@ def _weights_id(model):
 
 
 def _check_fit_data(model, train_data, validation_data, teacher):
+    """Raise if the train/validation views, model or teacher caches are inconsistent."""
     if train_data.part != "train" or validation_data.part != "validation":
         raise ValueError("Fit requires train and validation parts")
     if (
@@ -321,6 +338,11 @@ def fit(
     seed=42,
     progress=None,
 ):
+    """Train with early stopping on validation loss, optionally distilling from teacher caches.
+
+    Restores the best checkpoint, writes model.keras and history.json to a new output_dir
+    and returns a FitResult.
+    """
     from preprocessing.kfall import file_hash
 
     epochs = training_config["max_epochs"]
@@ -420,6 +442,7 @@ def fit(
 
 
 def predict(model, data, batch_size):
+    """Predict class probabilities for every window in data and return a PredictionCache."""
     if tuple(model.input_shape[1:]) != data.shape or model.output_shape[-1] != len(
         data.class_order
     ):
@@ -459,6 +482,7 @@ import math
 
 
 def _rates(truth, predicted, positive):
+    """Return sensitivity, specificity and G-mean of boolean predictions against truth."""
     truth = np.asarray(truth)
     predicted = np.asarray(predicted, dtype=bool)
     actual = truth == positive
@@ -470,6 +494,7 @@ def _rates(truth, predicted, positive):
 
 
 def _trial_aggregation(probabilities, trial_ids, trial_truth):
+    """Aggregate window probabilities per trial by max; return (trial IDs, max, truth)."""
     p = np.asarray(probabilities, dtype=np.float64)
     ids = np.asarray(trial_ids)
     truth = np.asarray(trial_truth)
@@ -490,6 +515,7 @@ def _trial_aggregation(probabilities, trial_ids, trial_truth):
 
 
 def _metrics(probabilities, window_truth, trial_ids, trial_truth, threshold, positive):
+    """Window- and trial-level (max probability) rates at one threshold (p > threshold)."""
     if not 0 <= threshold <= 1:
         raise ValueError("Invalid threshold")
     ids, maximum, truth = _trial_aggregation(probabilities, trial_ids, trial_truth)
@@ -508,6 +534,7 @@ def _metrics(probabilities, window_truth, trial_ids, trial_truth, threshold, pos
 
 
 def _select_threshold(probabilities, trial_ids, trial_truth, candidates, positive, *, source):
+    """Pick the candidate with the highest trial G-mean (lowest threshold on ties)."""
     if source != "validation":
         raise ValueError("Threshold selection is restricted to validation data")
     if not candidates or any(not 0 <= t <= 1 for t in candidates):
@@ -522,6 +549,7 @@ def _select_threshold(probabilities, trial_ids, trial_truth, candidates, positiv
 
 
 def select_threshold(validation_predictions, evaluation_config):
+    """Select the trial G-mean-optimal threshold from validation predictions."""
     if validation_predictions.part != "validation":
         raise ValueError("Thresholds can only be selected on validation")
     positive = validation_predictions.class_order.index(validation_predictions.positive_class)
@@ -537,6 +565,7 @@ def select_threshold(validation_predictions, evaluation_config):
 
 
 def score_predictions(predictions, thresholds, positive_class):
+    """Score predictions per threshold; a mapping gives a dict, a sequence a list."""
     positive = predictions.class_order.index(positive_class)
 
     def score(threshold):

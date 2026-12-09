@@ -2,6 +2,7 @@
 
 
 def build_model(name, config, shape, seed):
+    """Build the configured architecture and verify its parameter count against the profile."""
     from .base import parameter_count
     from .cnn4 import build_cnn4
     from .cnn8 import build_cnn8

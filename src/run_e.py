@@ -44,6 +44,7 @@ SOURCES = [
 
 
 def snapshot(out):
+    """Copy the watched sources, config and optional notes into the run folder."""
     destination = out / "reproducibility/src"
     for name in SOURCES + ["configs/experiment_e.json"]:
         target = destination / name
@@ -59,6 +60,7 @@ def snapshot(out):
 
 
 def main():
+    """Dry-run or run E in smoke/full mode; return the exit code."""
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
     for name in ("dry-run", "smoke", "full"):

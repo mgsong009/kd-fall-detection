@@ -22,6 +22,7 @@ METRICS = ["trial_sens", "trial_spec", "trial_gmean", "win_sens", "win_spec"]
 
 
 def validate_config(config):
+    """Check that A keeps Experiment 0's protocol and the fixed teacher/student grid."""
     d = config["experiments"]["definitions"]["A"]
     students = ["tinycnn_f8", "tinycnn_f4", "tinycnn_f2", "tinycnn_f1"]
     if (
@@ -71,6 +72,7 @@ def validate_config(config):
 
 
 def make_plan(config, fold_ids, approved_reuse=None):
+    """Build per-fold jobs (2 teachers, 4 initial states, 12 students); mark approved reuse."""
     validate_config(config)
     if (
         not fold_ids
@@ -83,6 +85,7 @@ def make_plan(config, fold_ids, approved_reuse=None):
     for fold in fold_ids:
 
         def add(role, model, suffix, **extra):
+            """Append one job record for the current fold."""
             key = f"fold{fold}/{suffix}"
             jobs.append(
                 {
@@ -133,6 +136,7 @@ def make_plan(config, fold_ids, approved_reuse=None):
 
 
 def completed(out, job, smoke):
+    """Return the verified completion record of a job, or None if it has not run yet."""
     marker = out / "completed" / (job["job_id"].replace("/", "__") + ".json")
     if not marker.exists():
         return None
@@ -187,6 +191,8 @@ def completed(out, job, smoke):
 
 
 class Progress:
+    """Live progress tracker: progress.json, latest.json and a JSONL event log."""
+
     def __init__(self, out, plan, smoke):
         self.out, self.plan = out, plan
         self.start = time.perf_counter()
@@ -201,6 +207,7 @@ class Progress:
         }
 
     def update(self, values, force=False):
+        """Merge values into the state and persist it; training updates are throttled to 5 s."""
         now = time.perf_counter()
         if (
             values.get("phase") == "training"
@@ -247,6 +254,7 @@ class Progress:
             )
 
     def job(self, job):
+        """Record the start of a job and reset its epoch/sample counters."""
         self.update(
             {
                 "job_id": job["job_id"],
@@ -349,6 +357,7 @@ def approve_reuse(config, dataset, source):
 
 
 def import_reuse(out, job):
+    """Copy a verified historical job's artifacts into this run and mark it completed."""
     reference = job["source_reference"]
     source = Path(reference["run_directory"])
     marker = source / "completed" / reference["marker"]
@@ -374,12 +383,14 @@ def import_reuse(out, job):
 
 
 def _run_fold(config, dataset, out, fold, jobs, options, progress):
+    """Run or resume every job of one fold in plan order; return the student result rows."""
     import keras
 
     channels = config["datasets"]["kfall"]["feature_sets"]["six_axis"]
     stats = dataset.fit_normalization(fold, channels)
 
     def view(part):
+        """Balanced six-axis fold view; truncated in smoke mode."""
         count = (
             getattr(options, part + "_windows")
             if options.smoke and part in ["train", "validation"]
@@ -555,6 +566,7 @@ def _run_fold(config, dataset, out, fold, jobs, options, progress):
 
 
 def summarize(results, folds):
+    """Mean/SD per setting and paired deltas (cnn4/cnn8 vs alone, cnn8 vs cnn4) per size."""
     summary, differences, comparisons = [], [], []
     if set(folds) != set(range(5)) or len(results) != 60:
         raise ValueError("Full A summary requires 60 results")
@@ -614,6 +626,7 @@ def summarize(results, folds):
 
 
 def save_results(out, results, config, full):
+    """Write fold result CSVs and timing; when full, also summaries and paired comparisons."""
     _write_csv(out / "fold_results.csv", results, config["artifacts"]["result_columns"])
     for criterion in ["fixed", "selected"]:
         fields = ["setting", "fold", *METRICS, "tu"]
@@ -658,6 +671,7 @@ def save_results(out, results, config, full):
 
 
 def run(plan, dataset, output_dir, options):
+    """Run the plan fold by fold, saving partial results; record the outcome in run.json."""
     out = Path(output_dir)
     (out / "completed").mkdir(exist_ok=True)
     expected = make_plan(

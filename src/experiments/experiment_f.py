@@ -22,6 +22,7 @@ STUDENT = "tinycnn_f8"
 
 
 def validate_config(config):
+    """Require D's protocol, E's student data and the four sequence teacher profiles."""
     d = read(R2 / "configs/experiment_d.json")
     e = read(R2 / "configs/experiment_e.json")
     for key in (
@@ -70,6 +71,7 @@ def validate_config(config):
 
 
 def plan(folds, reuse=False):
+    """List per fold four teacher jobs, the f8 initial state and five student conditions."""
     if not folds or len(folds) != len(set(folds)) or not set(folds) <= set(range(5)):
         raise ValueError("F needs unique valid folds")
     jobs = []
@@ -114,6 +116,7 @@ def plan(folds, reuse=False):
 
 
 def review_reuse(config, six_data, nine_data):
+    """Verify the passed E run and KFall six/nine identity; return E f8 artifacts to reuse."""
     source = (R2.parent / config["reuse_sources"]["E"]).resolve()
     if (
         source.parent != R2 / "results/experiment_e"
@@ -170,6 +173,7 @@ def review_reuse(config, six_data, nine_data):
 
 
 def completed(out, job, smoke):
+    """Return a job's completion record after verifying its files, or None if not done."""
     marker = out / "completed" / (job["job_id"].replace("/", "__") + ".json")
     if not marker.exists():
         return None
@@ -218,6 +222,7 @@ def _record_prediction(model, view, batch, path, model_id):
 
 
 def _evaluate(model, folder, validation, evaluation, config, row, smoke):
+    """Select a validation threshold, score the evaluation set and write metrics into row."""
     model_id = file_hash(folder / "model.keras")
     batch = config["training"]["batch_size"]
     val = _record_prediction(
@@ -249,6 +254,7 @@ def _evaluate(model, folder, validation, evaluation, config, row, smoke):
 
 
 def _summary(rows, conditions, comparisons):
+    """Return per-condition five-fold summaries plus paired and aggregate deltas."""
     lookup = {(r["fold"], r["setting"]): r for r in rows}
     if len(lookup) != len(conditions) * 5:
         raise ValueError("F summary needs five folds per condition")
@@ -302,6 +308,7 @@ def _summary(rows, conditions, comparisons):
 
 
 def save_results(out, teachers, students, full):
+    """Write teacher and student per-fold CSVs; with full, also summaries and deltas."""
     for label, rows in (("teacher", teachers), ("student", students)):
         if not rows:
             continue
@@ -345,6 +352,7 @@ def save_results(out, teachers, students, full):
 
 
 def run(config, six_data, nine_data, out, options, reuse):
+    """Per fold, train the frozen teachers, then the f8 student alone and distilled."""
     import keras
 
     jobs = plan(options.folds, bool(reuse) and not options.smoke)
@@ -365,6 +373,7 @@ def run(config, six_data, nine_data, out, options, reuse):
         val_count = options.validation_windows if options.smoke else None
 
         def view(part, profile):
+            """Balanced fold view for a part and feature profile; smoke runs cap the size."""
             source = six_data if profile == "six_axis" else nine_data
             selected = count if part == "train" else val_count if part == "validation" else None
             return source.view(
