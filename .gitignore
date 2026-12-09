@@ -1,0 +1,25 @@
+# 데이터셋: KFall은 연구실 내부 전용, SisFall도 별도 배포 조건을 따른다
+/01_Dataset/
+
+# 실험 결과물: 전처리 자료, 모델, 예측, 로그 (데이터셋에서 파생되므로 커밋하지 않는다)
+/Code_R2/results/
+*.npz
+*.npy
+*.h5
+*.keras
+*.jsonl
+*.log
+*.pid
+
+# 개인 작업 문서
+/docs/
+Todo.md
+log.md
+구현시 주의사항.md
+
+# 환경
+__pycache__/
+*.pyc
+.vscode/
+.idea/
+.venv/
