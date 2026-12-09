@@ -4,6 +4,8 @@
 ![TensorFlow](https://img.shields.io/badge/TensorFlow-2.21-FF6F00?logo=tensorflow&logoColor=white)
 ![Keras](https://img.shields.io/badge/Keras-3.12-D00000?logo=keras&logoColor=white)
 
+> **ICCC 2026** (International Conference on Convergence Content) 발표 논문의 실험 코드입니다. 논문 링크와 인용 정보는 학회 발표 후 추가합니다.
+
 웨어러블 IMU 센서로 낙상을 감지하는 **파라미터 28~546개 규모의 초경량 CNN**에 지식 증류(KD)가 실제로 도움이 되는지, 교사 구조·교사 입력·학생 크기·교사 학습 데이터를 바꿔 가며 검증한 연구입니다.
 
 ## Overview
